@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Calctimate</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        overflow-x: hidden;
+        transition: background 0.5s ease;
+    }
+
+    /* Settings button */
+    #settings-btn {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: #333;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 50px;
+        height: 50px;
+        font-size: 20px;
+        cursor: pointer;
+        transition: transform 0.3s ease;
+        z-index: 1000;
+    }
+    #settings-btn:hover { transform: scale(1.2) rotate(15deg); }
+
+    /* Settings menu */
+    #settings-menu {
+        position: fixed;
+        top: 0;
+        right: -300px;
+        width: 300px;
+        height: 100%;
+        background: white;
+        box-shadow: -2px 0 10px rgba(0,0,0,0.2);
+        padding: 20px;
+        transition: right 0.5s ease, background 0.5s ease, color 0.5s ease;
+        overflow-y: auto;
+        border-radius: 15px 0 0 15px;
+        z-index: 999;
+    }
+    #settings-menu.open { right: 0; }
+    #settings-menu h2 { margin-top: 0; }
+
+    /* Calculator layout */
+    .calculator-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        margin-left: 260px;
+    }
+    .calculator {
+        background: white;
+        padding: 20px;
+        border-radius: 20px;
+        box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        width: 400px;
+        max-width: 90%;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        transition: background 0.5s ease;
+    }
+
+    select, input, button, textarea {
+        padding: 10px;
+        border: none;
+        border-radius: 15px;
+        outline: none;
+        font-size: 16px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        transition: transform 0.2s ease, background 0.3s ease, color 0.3s ease;
+    }
+    button {
+        background: #007BFF;
+        color: white;
+        cursor: pointer;
+    }
+    button:hover { transform: scale(1.2); }
+
+    /* History bar */
+    .history-bar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        height: 100%;
+        width: 250px;
+        background: #fafafa;
+        box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        padding: 20px;
+        overflow-y: auto;
+        border-radius: 0 15px 15px 0;
+        transition: background 0.5s ease, color 0.5s ease;
+    }
+    .history-bar h3 { margin-top: 0; }
+    .history-item {
+        padding: 8px;
+        margin-bottom: 5px;
+        background: #fff;
+        border-radius: 10px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    /* Animations */
+    .bouncy { animation: bounceIn 0.8s ease; }
+    @keyframes bounceIn {
+        0% { transform: scale(0.6); opacity: 0; }
+        50% { transform: scale(1.3); opacity: 1; }
+        70% { transform: scale(0.9); }
+        100% { transform: scale(1); }
+    }
+</style>
+</head>
+<body>
+
+<!-- History -->
+<div class="history-bar" id="history-bar">
+    <h3>History</h3>
+    <div id="history-list"></div>
+</div>
+
+<!-- Settings button -->
+<button id="settings-btn">⚙</button>
+
+<!-- Settings menu -->
+<div id="settings-menu">
+    <h2>Settings</h2>
+    <label>Theme:</label>
+    <select id="theme-select"></select>
+    <br><br>
+    <label><input type="checkbox" id="music-toggle"> Background Music</label><br><br>
+    <label><input type="checkbox" id="sci-toggle"> Scientific Mode</label><br><br>
+    <label><input type="checkbox" id="eq-toggle"> Equation Input</label><br><br>
+    <label><input type="checkbox" id="anim-toggle" checked> Animations</label><br><br>
+</div>
+
+<!-- Calculator -->
+<div class="calculator-container">
+    <div class="calculator" id="calc">
+        <textarea id="eq-input" placeholder="Type equation here (optional)" style="display:none; resize:none; height:40px;"></textarea>
+        <select id="operation">
+            <option value="+">Addition (+)</option>
+            <option value="-">Subtraction (-)</option>
+            <option value="*">Multiplication (*)</option>
+            <option value="/">Division (/)</option>
+        </select>
+        <input type="number" id="num1" placeholder="First number">
+        <input type="number" id="num2" placeholder="Second number">
+        <button onclick="calculate()">Calculate</button>
+        <p id="calc-result"></p>
+    </div>
+</div>
+
+<audio id="bg-music" loop></audio>
+
+<script>
+const themes = [
+    {name:'Default', bg:'#f0f0f0', calc:'#fff', btn:'#007BFF', text:'#000', music:'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'},
+    {name:'Dark', bg:'#2c2c2c', calc:'#3c3c3c', btn:'#ff5722', text:'#fff', music:'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3'},
+    {name:'Light Blue', bg:'#d0f0ff', calc:'#e0f7ff', btn:'#007BFF', text:'#000', music:'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3'},
+    {name:'Green', bg:'#e0ffe0', calc:'#c0ffc0', btn:'#00aa00', text:'#000', music:'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3'}
+];
+
+const themeSelect = document.getElementById("theme-select");
+themes.forEach((t,i)=>themeSelect.options.add(new Option(t.name,i)));
+themeSelect.onchange = () => applyTheme(themeSelect.value, true);
+
+function applyTheme(index, changeMusic=false){
+    const t = themes[index];
+    document.body.style.background = t.bg;
+    document.getElementById("calc").style.background = t.calc;
+    document.querySelectorAll("button").forEach(b=>{b.style.background=t.btn; b.style.color=t.text;});
+    document.getElementById("settings-menu").style.background=t.calc;
+    document.getElementById("settings-menu").style.color=t.text;
+    document.getElementById("history-bar").style.background=t.calc;
+    document.getElementById("history-bar").style.color=t.text;
+    if(changeMusic){
+        music.src = t.music;
+        if(document.getElementById("music-toggle").checked) music.play();
+    }
+}
+
+let history = [];
+let animationsEnabled = true;
+function addToHistory(entry){
+    history.unshift(entry);
+    if(history.length>20) history.pop();
+    renderHistory();
+}
+function renderHistory(){
+    let list = document.getElementById("history-list");
+    list.innerHTML="";
+    history.forEach(item=>{
+        let div = document.createElement("div");
+        div.className="history-item"+(animationsEnabled?" bouncy":"");
+        div.innerText=item;
+        list.appendChild(div);
+    });
+}
+
+document.getElementById("settings-btn").onclick=()=>document.getElementById("settings-menu").classList.toggle("open");
+document.getElementById("anim-toggle").onchange=(e)=>animationsEnabled=e.target.checked;
+document.getElementById("sci-toggle").onchange=(e)=>document.getElementById("sci-buttons").style.display=e.target.checked?"grid":"none";
+document.getElementById("eq-toggle").onchange=(e)=>document.getElementById("eq-input").style.display=e.target.checked?"block":"none";
+
+const music = document.getElementById("bg-music");
+document.getElementById("music-toggle").onchange=(e)=>{
+    if(e.target.checked){ music.play(); }
+    else { music.pause(); }
+};
+
+function calculate(){
+    const eq = document.getElementById("eq-input").value.trim();
+    let result;
+    if(eq){
+        try{ result = eval(eq); } catch(e){ result="Error"; }
+    } else {
+        const n1 = parseFloat(document.getElementById("num1").value);
+        const n2 = parseFloat(document.getElementById("num2").value);
+        const op = document.getElementById("operation").value;
+        if(isNaN(n1)||isNaN(n2)){ result="Error"; }
+        else if(op=="+") result=n1+n2;
+        else if(op=="-") result=n1-n2;
+        else if(op=="*") result=n1*n2;
+        else if(op=="/") result=n2!==0?n1/n2:"Error";
+    }
+    document.getElementById("calc-result").innerText="Result: "+result;
+    addToHistory(eq?eq+" = "+result:n1+" "+document.getElementById("operation").value+" "+n2+" = "+result);
+}
+
+applyTheme(0);
+</script>
+</body>
+</html>
